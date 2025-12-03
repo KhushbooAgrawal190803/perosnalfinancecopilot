@@ -1,9 +1,5 @@
-import 'package:json_annotation/json_annotation.dart';
 import 'package:finance_copilot/domain/entities/transaction.dart';
 
-part 'transaction_model.g.dart';
-
-@JsonSerializable()
 class TransactionModel extends Transaction {
   const TransactionModel({
     required super.id,
@@ -18,10 +14,35 @@ class TransactionModel extends Transaction {
     super.metadata,
   });
 
-  factory TransactionModel.fromJson(Map<String, dynamic> json) =>
-      _$TransactionModelFromJson(json);
+  factory TransactionModel.fromJson(Map<String, dynamic> json) {
+    return TransactionModel(
+      id: json['id'] as String? ?? '',
+      userId: json['user_id'] as String? ?? '',
+      date: DateTime.parse(json['date'] as String),
+      merchant: json['merchant'] as String? ?? '',
+      description: json['description'] as String?,
+      amount: (json['amount'] as num).toDouble(),
+      category: json['category'] as String? ?? 'misc',
+      isRecurring: json['is_recurring'] as bool? ?? false,
+      isIncome: json['is_income'] as bool? ?? false,
+      metadata: (json['extra_metadata'] as Map<String, dynamic>?) ?? {},
+    );
+  }
 
-  Map<String, dynamic> toJson() => _$TransactionModelToJson(this);
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'user_id': userId,
+      'date': date.toIso8601String().split('T')[0],
+      'merchant': merchant,
+      'description': description,
+      'amount': amount,
+      'category': category,
+      'is_recurring': isRecurring,
+      'is_income': isIncome,
+      'extra_metadata': metadata,
+    };
+  }
 
   factory TransactionModel.fromEntity(Transaction transaction) {
     return TransactionModel(

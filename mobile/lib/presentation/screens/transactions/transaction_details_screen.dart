@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:finance_copilot/presentation/theme/app_theme.dart';
 import 'package:finance_copilot/application/providers/transaction_provider.dart';
+import 'package:finance_copilot/application/providers/currency_provider.dart';
 import 'package:intl/intl.dart';
 
 class TransactionDetailsScreen extends ConsumerStatefulWidget {
@@ -37,6 +38,7 @@ class _TransactionDetailsScreenState extends ConsumerState<TransactionDetailsScr
 
   @override
   Widget build(BuildContext context) {
+    final currencyNotifier = ref.watch(currencyProvider.notifier);
     final isIncome = widget.amount > 0;
     final amountColor = isIncome ? AppTheme.success : AppTheme.error;
 
@@ -49,6 +51,12 @@ class _TransactionDetailsScreenState extends ConsumerState<TransactionDetailsScr
             icon: const Icon(Icons.edit),
             onPressed: () {
               _showEditDialog();
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete, color: AppTheme.error),
+            onPressed: () {
+              _showDeleteConfirmation();
             },
           ),
         ],
@@ -100,7 +108,7 @@ class _TransactionDetailsScreenState extends ConsumerState<TransactionDetailsScr
                   
                   // Amount
                   Text(
-                    '${isIncome ? '+' : '-'}\$${widget.amount.abs().toStringAsFixed(2)}',
+                    '${isIncome ? '+' : '-'}${currencyNotifier.formatAmount(widget.amount.abs())}',
                     style: TextStyle(
                       color: amountColor,
                       fontSize: 32,
@@ -328,33 +336,277 @@ class _TransactionDetailsScreenState extends ConsumerState<TransactionDetailsScr
   }
 
   void _showEditDialog() {
-    // Show edit dialog for transaction
+    final merchantController = TextEditingController(text: widget.merchant);
+    final currencyNotifier = ref.read(currencyProvider.notifier);
+    final amountInSelectedCurrency = currencyNotifier.convertFromUSD(widget.amount.abs());
+    final amountController = TextEditingController(text: amountInSelectedCurrency.toStringAsFixed(2));
+    final descriptionController = TextEditingController(text: widget.description ?? '');
+    String selectedCategory = _selectedCategory;
+    bool isIncome = widget.amount > 0;
+    DateTime selectedDate = widget.date;
+
+    showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            final currency = ref.watch(currencyProvider).currentCurrency;
+            return AlertDialog(
+              backgroundColor: AppTheme.cardColor,
+              title: const Text(
+                'Edit Transaction',
+                style: TextStyle(color: AppTheme.textPrimary),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: merchantController,
+                      decoration: const InputDecoration(
+                        labelText: 'Merchant',
+                        labelStyle: TextStyle(color: AppTheme.textSecondary),
+                        enabledBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: AppTheme.divider),
+                        ),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: AppTheme.accent),
+                        ),
+                      ),
+                      style: const TextStyle(color: AppTheme.textPrimary),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: amountController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: 'Amount (${currency.code})',
+                        prefixText: '${currency.symbol} ',
+                        labelStyle: const TextStyle(color: AppTheme.textSecondary),
+                        helperText: 'Enter amount in ${currency.name}',
+                        helperStyle: const TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 11,
+                        ),
+                        enabledBorder: const UnderlineInputBorder(
+                          borderSide: BorderSide(color: AppTheme.divider),
+                        ),
+                        focusedBorder: const UnderlineInputBorder(
+                          borderSide: BorderSide(color: AppTheme.accent),
+                        ),
+                      ),
+                      style: const TextStyle(color: AppTheme.textPrimary),
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      value: selectedCategory,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                        labelStyle: TextStyle(color: AppTheme.textSecondary),
+                        enabledBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: AppTheme.divider),
+                        ),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: AppTheme.accent),
+                        ),
+                      ),
+                      dropdownColor: AppTheme.cardColor,
+                      style: const TextStyle(color: AppTheme.textPrimary),
+                      items: <String>[
+                        'food', 'groceries', 'transport', 'shopping', 'subscriptions',
+                        'entertainment', 'utilities', 'rent', 'healthcare', 'misc'
+                      ].map<DropdownMenuItem<String>>((String value) {
+                        return DropdownMenuItem<String>(
+                          value: value,
+                          child: Text(value.toUpperCase()),
+                        );
+                      }).toList(),
+                      onChanged: (String? newValue) {
+                        setState(() {
+                          selectedCategory = newValue!;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    ListTile(
+                      title: Text(
+                        'Date: ${DateFormat('MMM dd, yyyy').format(selectedDate)}',
+                        style: const TextStyle(color: AppTheme.textPrimary),
+                      ),
+                      trailing: const Icon(Icons.calendar_today, color: AppTheme.accent),
+                      onTap: () async {
+                        final DateTime? picked = await showDatePicker(
+                          context: context,
+                          initialDate: selectedDate,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime(2101),
+                          builder: (context, child) {
+                            return Theme(
+                              data: Theme.of(context).copyWith(
+                                colorScheme: const ColorScheme.dark(
+                                  primary: AppTheme.accent,
+                                  onPrimary: AppTheme.backgroundDark,
+                                  onSurface: AppTheme.textPrimary,
+                                  surface: AppTheme.cardColor,
+                                ),
+                                textButtonTheme: TextButtonThemeData(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppTheme.accent,
+                                  ),
+                                ),
+                              ),
+                              child: child!,
+                            );
+                          },
+                        );
+                        if (picked != null && picked != selectedDate) {
+                          setState(() {
+                            selectedDate = picked;
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    SwitchListTile(
+                      title: const Text('Is Income?', style: TextStyle(color: AppTheme.textPrimary)),
+                      value: isIncome,
+                      onChanged: (bool value) {
+                        setState(() {
+                          isIncome = value;
+                        });
+                      },
+                      activeColor: AppTheme.success,
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: descriptionController,
+                      decoration: const InputDecoration(
+                        labelText: 'Notes (Optional)',
+                        labelStyle: TextStyle(color: AppTheme.textSecondary),
+                        enabledBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: AppTheme.divider),
+                        ),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: AppTheme.accent),
+                        ),
+                      ),
+                      style: const TextStyle(color: AppTheme.textPrimary),
+                      maxLines: 3,
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel', style: TextStyle(color: AppTheme.textSecondary)),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    if (merchantController.text.isEmpty || amountController.text.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Please fill in all required fields'),
+                          backgroundColor: AppTheme.error,
+                        ),
+                      );
+                      return;
+                    }
+                    try {
+                      await ref.read(transactionProvider.notifier).updateTransaction(
+                        transactionId: widget.transactionId,
+                        merchant: merchantController.text,
+                        amount: double.parse(amountController.text),
+                        category: selectedCategory,
+                        date: selectedDate,
+                        isIncome: isIncome,
+                        description: descriptionController.text.isEmpty ? null : descriptionController.text,
+                      );
+                      if (context.mounted) {
+                        Navigator.pop(context);
+                        Navigator.pop(context); // Go back to transactions list
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Transaction updated successfully!'),
+                            backgroundColor: AppTheme.success,
+                          ),
+                        );
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Failed to update transaction: $e'),
+                            backgroundColor: AppTheme.error,
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accent,
+                    foregroundColor: AppTheme.backgroundDark,
+                  ),
+                  child: const Text('Save'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showDeleteConfirmation() {
     showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
           backgroundColor: AppTheme.cardColor,
           title: const Text(
-            'Edit Transaction',
+            'Delete Transaction',
             style: TextStyle(color: AppTheme.textPrimary),
           ),
-          content: const Text('Edit functionality will be implemented here'),
+          content: Text(
+            'Are you sure you want to delete this transaction? This action cannot be undone.',
+            style: const TextStyle(color: AppTheme.textSecondary),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Transaction updated'),
-                    backgroundColor: AppTheme.success,
-                  ),
-                );
+              onPressed: () async {
+                try {
+                  await ref.read(transactionProvider.notifier).deleteTransaction(widget.transactionId);
+                  if (context.mounted) {
+                    Navigator.pop(context); // Close dialog
+                    Navigator.pop(context); // Go back to transactions list
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Transaction deleted successfully!'),
+                        backgroundColor: AppTheme.success,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to delete transaction: $e'),
+                        backgroundColor: AppTheme.error,
+                      ),
+                    );
+                  }
+                }
               },
-              child: const Text('Save'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.error,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Delete'),
             ),
           ],
         );

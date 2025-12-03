@@ -1,72 +1,130 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
-import 'package:retrofit/retrofit.dart';
 import 'package:finance_copilot/data/models/transaction_model.dart';
 import 'package:finance_copilot/data/models/budget_model.dart';
 import 'package:finance_copilot/data/models/user_model.dart';
 
-part 'api_client.g.dart';
+class ApiClient {
+  final Dio _dio;
 
-@RestApi()
-abstract class ApiClient {
-  factory ApiClient(Dio dio, {String baseUrl}) = _ApiClient;
+  ApiClient(this._dio);
 
   // Auth
-  @POST('/v1/auth/signup')
-  Future<UserModel> signup(@Body() Map<String, dynamic> data);
+  Future<UserModel> signup(Map<String, dynamic> data) async {
+    final response = await _dio.post('/v1/auth/signup', data: data);
+    return UserModel.fromJson(response.data);
+  }
 
-  @POST('/v1/auth/login')
-  @FormUrlEncoded()
-  Future<Map<String, dynamic>> login(
-    @Field('email') String email,
-    @Field('password') String password,
-  );
+  Future<Map<String, dynamic>> login(String email, String password) async {
+    final response = await _dio.post(
+      '/v1/auth/login',
+      data: {'email': email, 'password': password},
+      options: Options(contentType: 'application/x-www-form-urlencoded'),
+    );
+    return response.data as Map<String, dynamic>;
+  }
 
-  @GET('/v1/auth/me')
-  Future<UserModel> getCurrentUser();
+  Future<UserModel> getCurrentUser() async {
+    final response = await _dio.get('/v1/auth/me');
+    return UserModel.fromJson(response.data);
+  }
 
   // Upload
-  @POST('/v1/upload/pdf')
-  @MultiPart()
-  Future<Map<String, dynamic>> uploadPdf(@Part() MultipartFile file);
+  Future<Map<String, dynamic>> uploadPdf(File file) async {
+    final formData = FormData.fromMap({
+      'file': await MultipartFile.fromFile(file.path, filename: file.path.split('/').last),
+    });
+    final response = await _dio.post('/v1/upload/pdf', data: formData);
+    return response.data as Map<String, dynamic>;
+  }
 
-  @POST('/v1/upload/image')
-  @MultiPart()
-  Future<Map<String, dynamic>> uploadImage(@Part() MultipartFile file);
+  Future<Map<String, dynamic>> uploadImage(File file) async {
+    final formData = FormData.fromMap({
+      'file': await MultipartFile.fromFile(file.path, filename: file.path.split('/').last),
+    });
+    final response = await _dio.post('/v1/upload/image', data: formData);
+    return response.data as Map<String, dynamic>;
+  }
 
   // Transactions
-  @POST('/v1/transactions/import')
-  Future<List<TransactionModel>> importTransactions(@Body() Map<String, dynamic> data);
+  Future<TransactionModel> createTransaction(Map<String, dynamic> data) async {
+    final response = await _dio.post('/v1/transactions', data: data);
+    return TransactionModel.fromJson(response.data);
+  }
 
-  @GET('/v1/transactions')
+  Future<List<TransactionModel>> importTransactions(Map<String, dynamic> data) async {
+    final response = await _dio.post('/v1/transactions/import', data: data);
+    return (response.data as List).map((e) => TransactionModel.fromJson(e)).toList();
+  }
+
   Future<List<TransactionModel>> getTransactions({
-    @Query('limit') int? limit,
-    @Query('offset') int? offset,
-    @Query('month') String? month,
-    @Query('category') String? category,
-  });
+    int? limit,
+    int? offset,
+    String? month,
+    String? category,
+  }) async {
+    final response = await _dio.get(
+      '/v1/transactions',
+      queryParameters: {
+        if (limit != null) 'limit': limit,
+        if (offset != null) 'offset': offset,
+        if (month != null) 'month': month,
+        if (category != null) 'category': category,
+      },
+    );
+    return (response.data as List).map((e) => TransactionModel.fromJson(e)).toList();
+  }
 
-  @PATCH('/v1/transactions/{id}/category')
   Future<Map<String, dynamic>> updateTransactionCategory(
-    @Path('id') String id,
-    @Body() Map<String, dynamic> data,
-  );
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    final response = await _dio.patch('/v1/transactions/$id/category', data: data);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<TransactionModel> updateTransaction(String id, Map<String, dynamic> data) async {
+    final response = await _dio.put('/v1/transactions/$id', data: data);
+    return TransactionModel.fromJson(response.data);
+  }
+
+  Future<void> deleteTransaction(String id) async {
+    await _dio.delete('/v1/transactions/$id');
+  }
 
   // AI
-  @POST('/v1/ai/query')
-  Future<Map<String, dynamic>> queryAI(@Body() Map<String, dynamic> data);
+  Future<Map<String, dynamic>> queryAI(Map<String, dynamic> data) async {
+    final response = await _dio.post('/v1/ai/query', data: data);
+    return response.data as Map<String, dynamic>;
+  }
 
-  @POST('/v1/ai/insights')
-  Future<Map<String, dynamic>> getInsights(@Query('month') String month);
+  Future<Map<String, dynamic>> getInsights(String month) async {
+    final response = await _dio.post(
+      '/v1/ai/insights',
+      queryParameters: {'month': month},
+    );
+    return response.data as Map<String, dynamic>;
+  }
 
   // Budgets
-  @POST('/v1/budgets')
-  Future<BudgetModel> createBudget(@Body() Map<String, dynamic> data);
+  Future<BudgetModel> createBudget(Map<String, dynamic> data) async {
+    final response = await _dio.post('/v1/budgets', data: data);
+    return BudgetModel.fromJson(response.data);
+  }
 
-  @GET('/v1/budgets')
-  Future<List<BudgetModel>> getBudgets(@Query('month') String? month);
+  Future<List<BudgetModel>> getBudgets(String? month) async {
+    final response = await _dio.get(
+      '/v1/budgets',
+      queryParameters: {if (month != null) 'month': month},
+    );
+    return (response.data as List).map((e) => BudgetModel.fromJson(e)).toList();
+  }
 
-  @GET('/v1/budgets/progress')
-  Future<Map<String, dynamic>> getBudgetProgress(@Query('month') String month);
+  Future<Map<String, dynamic>> getBudgetProgress(String month) async {
+    final response = await _dio.get(
+      '/v1/budgets/progress',
+      queryParameters: {'month': month},
+    );
+    return response.data as Map<String, dynamic>;
+  }
 }
-

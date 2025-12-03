@@ -1,6 +1,5 @@
 import 'package:finance_copilot/domain/entities/transaction.dart';
 import 'package:finance_copilot/data/remote/api_client.dart';
-import 'package:finance_copilot/data/models/transaction_model.dart';
 
 abstract class TransactionRepository {
   Future<List<Transaction>> getTransactions({

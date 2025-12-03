@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:finance_copilot/data/remote/api_client.dart';
 import 'package:finance_copilot/data/models/budget_model.dart';
+import 'package:finance_copilot/application/providers/auth_provider.dart';
 
 final budgetProvider = StateNotifierProvider<BudgetNotifier, BudgetState>((ref) {
   return BudgetNotifier(ref.read(apiClientProvider));
@@ -45,7 +46,7 @@ class BudgetNotifier extends StateNotifier<BudgetState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final budgets = await _apiClient.getBudgets(month: month);
+      final budgets = await _apiClient.getBudgets(month);
       state = state.copyWith(
         budgets: budgets,
         isLoading: false,
@@ -60,7 +61,7 @@ class BudgetNotifier extends StateNotifier<BudgetState> {
 
   Future<void> loadProgress(String month) async {
     try {
-      final progress = await _apiClient.getBudgetProgress(month: month);
+      final progress = await _apiClient.getBudgetProgress(month);
       state = state.copyWith(progress: progress);
     } catch (e) {
       state = state.copyWith(error: e.toString());

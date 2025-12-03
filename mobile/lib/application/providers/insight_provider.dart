@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:finance_copilot/data/remote/api_client.dart';
+import 'package:finance_copilot/application/providers/auth_provider.dart';
 
 final insightProvider = StateNotifierProvider<InsightNotifier, InsightState>((ref) {
   return InsightNotifier(ref.read(apiClientProvider));
@@ -54,7 +55,7 @@ class InsightNotifier extends StateNotifier<InsightState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final response = await _apiClient.getInsights(month: month);
+      final response = await _apiClient.getInsights(month);
       state = state.copyWith(
         monthlySummary: response['insight'] as String? ?? response['summary'] as String?,
         isLoading: false,

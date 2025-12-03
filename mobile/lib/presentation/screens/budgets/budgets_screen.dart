@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:finance_copilot/presentation/theme/app_theme.dart';
 import 'package:finance_copilot/application/providers/budget_provider.dart';
+import 'package:finance_copilot/application/providers/currency_provider.dart';
 import 'package:intl/intl.dart';
-import 'package:syncfusion_flutter_charts/charts.dart';
 
 class BudgetsScreen extends ConsumerStatefulWidget {
   const BudgetsScreen({super.key});
@@ -202,12 +202,17 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
                     fontSize: 12,
                   ),
                 ),
-                Text(
-                  '\$${currentSpend.toStringAsFixed(2)} / \$${limit.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    color: AppTheme.textSecondary,
-                    fontSize: 12,
-                  ),
+                Consumer(
+                  builder: (context, ref, child) {
+                    final currencyNotifier = ref.watch(currencyProvider.notifier);
+                    return Text(
+                      '${currencyNotifier.formatAmount(currentSpend)} / ${currencyNotifier.formatAmount(limit)}',
+                      style: const TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 12,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -226,13 +231,18 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '\$${remaining.abs().toStringAsFixed(2)}',
-                      style: TextStyle(
-                        color: isOver ? AppTheme.error : AppTheme.success,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    Consumer(
+                      builder: (context, ref, child) {
+                        final currencyNotifier = ref.watch(currencyProvider.notifier);
+                        return Text(
+                          currencyNotifier.formatAmount(remaining.abs()),
+                          style: TextStyle(
+                            color: isOver ? AppTheme.error : AppTheme.success,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -251,7 +261,6 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
   }
 
   void _showAddBudgetDialog() {
-    final categoryController = TextEditingController();
     final limitController = TextEditingController();
     final categories = ['food', 'groceries', 'rent', 'transport', 'shopping', 'subscriptions', 'entertainment', 'misc'];
     String? selectedCategory;
@@ -283,13 +292,23 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  TextField(
-                    controller: limitController,
-                    decoration: const InputDecoration(
-                      labelText: 'Budget Limit',
-                      prefixText: '\$',
-                    ),
-                    keyboardType: TextInputType.number,
+                  Consumer(
+                    builder: (context, ref, child) {
+                      final currency = ref.watch(currencyProvider).currentCurrency;
+                      return TextField(
+                        controller: limitController,
+                        decoration: InputDecoration(
+                          labelText: 'Budget Limit (${currency.code})',
+                          prefixText: '${currency.symbol} ',
+                          helperText: 'Enter amount in ${currency.name}',
+                          helperStyle: const TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 11,
+                          ),
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -303,10 +322,14 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
                     if (selectedCategory != null && limitController.text.isNotEmpty) {
                       final limit = double.tryParse(limitController.text);
                       if (limit != null && limit > 0) {
+                        // Convert from selected currency to USD for storage
+                        final currencyNotifier = ref.read(currencyProvider.notifier);
+                        final limitInUSD = currencyNotifier.convertToUSD(limit);
+                        
                         final currentMonth = DateFormat('yyyy-MM').format(DateTime.now());
                         final success = await ref.read(budgetProvider.notifier).createBudget(
                           category: selectedCategory!,
-                          limit: limit,
+                          limit: limitInUSD,
                           month: currentMonth,
                         );
                         if (context.mounted) {
@@ -334,21 +357,34 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
   }
 
   void _showEditBudgetDialog(String category, double currentLimit, String budgetId) {
-    final limitController = TextEditingController(text: currentLimit.toString());
+    // Convert current limit from USD to selected currency for display
+    final currencyNotifier = ref.read(currencyProvider.notifier);
+    final currentLimitInSelectedCurrency = currencyNotifier.convertFromUSD(currentLimit);
+    final limitController = TextEditingController(text: currentLimitInSelectedCurrency.toStringAsFixed(2));
 
     showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
           backgroundColor: AppTheme.cardColor,
-          title: Text('Edit Budget: $category', style: const TextStyle(color: AppTheme.textPrimary)),
-          content: TextField(
-            controller: limitController,
-            decoration: const InputDecoration(
-              labelText: 'Budget Limit',
-              prefixText: '\$',
-            ),
-            keyboardType: TextInputType.number,
+          title: Text('Edit Budget: ${category.toUpperCase()}', style: const TextStyle(color: AppTheme.textPrimary)),
+          content: Consumer(
+            builder: (context, ref, child) {
+              final currency = ref.watch(currencyProvider).currentCurrency;
+              return TextField(
+                controller: limitController,
+                decoration: InputDecoration(
+                  labelText: 'Budget Limit (${currency.code})',
+                  prefixText: '${currency.symbol} ',
+                  helperText: 'Enter amount in ${currency.name}',
+                  helperStyle: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              );
+            },
           ),
           actions: [
             TextButton(
@@ -359,10 +395,14 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
               onPressed: () async {
                 final limit = double.tryParse(limitController.text);
                 if (limit != null && limit > 0) {
+                  // Convert from selected currency to USD for storage
+                  final currencyNotifier = ref.read(currencyProvider.notifier);
+                  final limitInUSD = currencyNotifier.convertToUSD(limit);
+                  
                   final currentMonth = DateFormat('yyyy-MM').format(DateTime.now());
                   final success = await ref.read(budgetProvider.notifier).createBudget(
                     category: category,
-                    limit: limit,
+                    limit: limitInUSD,
                     month: currentMonth,
                   );
                   if (context.mounted) {

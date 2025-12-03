@@ -28,29 +28,29 @@ class AppRouter {
 
   static Route<dynamic> generateRoute(RouteSettings settings) {
     switch (settings.name) {
-      case splash:
+      case '/':
         return MaterialPageRoute(builder: (_) => const SplashScreen());
-      case onboarding:
+      case '/onboarding':
         return MaterialPageRoute(builder: (_) => const OnboardingScreen());
-      case login:
+      case '/login':
         return MaterialPageRoute(builder: (_) => const LoginScreen());
-      case signup:
+      case '/signup':
         return MaterialPageRoute(builder: (_) => const SignupScreen());
-      case dashboard:
+      case '/dashboard':
         return MaterialPageRoute(builder: (_) => const DashboardScreen());
-      case transactions:
+      case '/transactions':
         return MaterialPageRoute(builder: (_) => const TransactionsScreen());
-      case budgets:
+      case '/budgets':
         return MaterialPageRoute(builder: (_) => const BudgetsScreen());
-      case insights:
+      case '/insights':
         return MaterialPageRoute(builder: (_) => const InsightsScreen());
-      case analytics:
+      case '/analytics':
         return MaterialPageRoute(builder: (_) => const AnalyticsScreen());
-      case settings:
+      case '/settings':
         return MaterialPageRoute(builder: (_) => const SettingsScreen());
-      case profile:
+      case '/profile':
         return MaterialPageRoute(builder: (_) => const ProfileScreen());
-      case transactionDetails:
+      case '/transaction-details':
         final args = settings.arguments as Map<String, dynamic>;
         return MaterialPageRoute(
           builder: (_) => TransactionDetailsScreen(

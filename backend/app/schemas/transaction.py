@@ -16,16 +16,16 @@ class TransactionCreate(BaseModel):
     is_income: bool = False
 
 class TransactionResponse(BaseModel):
-    id: UUID
-    user_id: UUID
+    id: str  # Changed from UUID to str since we're storing as String(36)
+    user_id: str  # Changed from UUID to str
     date: date
     merchant: str
-    description: Optional[str]
+    description: Optional[str] = None
     amount: float
     category: str
-    is_recurring: bool
-    is_income: bool
-    metadata: Dict[str, Any]
+    is_recurring: bool = False
+    is_income: bool = False
+    extra_metadata: Dict[str, Any] = {}
     created_at: date
     
     class Config:

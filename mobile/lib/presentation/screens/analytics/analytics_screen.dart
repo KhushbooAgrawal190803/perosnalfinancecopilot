@@ -54,7 +54,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         fontSize: 10,
                       ),
                     ),
-                    series: <ChartSeries>[
+                    series: <CartesianSeries>[
                       LineSeries<ChartData, DateTime>(
                         dataSource: _get30DayData(),
                         xValueMapper: (ChartData data, _) => data.date,
@@ -103,7 +103,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         fontSize: 10,
                       ),
                     ),
-                    series: <ChartSeries>[
+                    series: <CartesianSeries>[
                       StackedColumnSeries<CategoryData, String>(
                         dataSource: _getCategoryData(),
                         xValueMapper: (CategoryData data, _) => data.month,

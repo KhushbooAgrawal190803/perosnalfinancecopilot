@@ -37,133 +37,181 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
       appBar: AppBar(
         title: const Text('AI Insights'),
       ),
-      body: Column(
-        children: [
+      body: CustomScrollView(
+        slivers: [
           // Monthly Summary Card
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.accent.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(8),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppTheme.accent.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.psychology,
+                              color: AppTheme.accent,
+                              size: 20,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.psychology,
-                            color: AppTheme.accent,
-                            size: 20,
+                          const SizedBox(width: 12),
+                          Text(
+                            'Monthly Summary',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  color: AppTheme.accent,
+                                  fontWeight: FontWeight.bold,
+                                ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          'Monthly Summary',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: AppTheme.accent,
-                                fontWeight: FontWeight.bold,
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Consumer(
+                        builder: (context, ref, child) {
+                          final insightState = ref.watch(insightProvider);
+                          if (insightState.isLoading && insightState.monthlySummary == null) {
+                            return const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(16.0),
+                                child: CircularProgressIndicator(),
                               ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Consumer(
-                      builder: (context, ref, child) {
-                        final insightState = ref.watch(insightProvider);
-                        if (insightState.isLoading && insightState.monthlySummary == null) {
-                          return const Center(child: CircularProgressIndicator());
-                        }
-                        return Text(
-                          insightState.monthlySummary ?? 'No insights available',
-                          style: const TextStyle(
-                            color: AppTheme.textSecondary,
-                            height: 1.5,
+                            );
+                          }
+                          return ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxHeight: 250, // Maximum height to prevent overflow
+                            ),
+                            child: SingleChildScrollView(
+                              child: Text(
+                                insightState.monthlySummary ?? 'No insights available',
+                                style: const TextStyle(
+                                  color: AppTheme.textSecondary,
+                                  height: 1.5,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            final currentMonth = DateFormat('yyyy-MM').format(DateTime.now());
+                            ref.read(insightProvider.notifier).loadMonthlyInsights(currentMonth);
+                          },
+                          icon: const Icon(Icons.refresh, size: 18),
+                          label: const Text('Refresh Insights'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.accent,
+                            foregroundColor: AppTheme.backgroundDark,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        final currentMonth = DateFormat('yyyy-MM').format(DateTime.now());
-                        ref.read(insightProvider.notifier).loadMonthlyInsights(currentMonth);
-                      },
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Refresh Insights'),
-                    ),
-                  ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
           
           // Query Section
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Ask AI',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: AppTheme.textPrimary,
-                            fontWeight: FontWeight.bold,
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Ask AI',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: AppTheme.textPrimary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _queryController,
+                        style: const TextStyle(color: AppTheme.textPrimary),
+                        decoration: InputDecoration(
+                          hintText: 'e.g., Why did I overspend on food?',
+                          hintStyle: const TextStyle(color: AppTheme.textSecondary),
+                          filled: true,
+                          fillColor: AppTheme.backgroundDark,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: AppTheme.divider),
                           ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _queryController,
-                      decoration: InputDecoration(
-                        hintText: 'e.g., Why did I overspend on food last month?',
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.send, color: AppTheme.accent),
-                          onPressed: () {
-                            _handleQuery();
-                          },
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: AppTheme.divider),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: AppTheme.accent),
+                          ),
+                          suffixIcon: IconButton(
+                            icon: const Icon(Icons.send, color: AppTheme.accent),
+                            onPressed: () {
+                              _handleQuery();
+                            },
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
           
           // Chat History
-          Expanded(
-            child: Consumer(
-              builder: (context, ref, child) {
-                final insightState = ref.watch(insightProvider);
-                return ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    ...insightState.chatHistory.map((msg) {
+          Consumer(
+            builder: (context, ref, child) {
+              final insightState = ref.watch(insightProvider);
+              return SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    if (index < insightState.chatHistory.length) {
+                      final msg = insightState.chatHistory[index];
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                         child: _buildChatBubble(
                           message: msg.message,
                           isUser: msg.isUser,
                         ),
                       );
-                    }).toList(),
-                    if (insightState.isLoading)
-                      const Padding(
+                    } else if (insightState.isLoading) {
+                      return const Padding(
                         padding: EdgeInsets.all(16.0),
                         child: Center(child: CircularProgressIndicator()),
-                      ),
-                  ],
-                );
-              },
-            ),
+                      );
+                    }
+                    return const SizedBox(height: 16);
+                  },
+                  childCount: insightState.chatHistory.length + (insightState.isLoading ? 1 : 1),
+                ),
+              );
+            },
           ),
         ],
       ),

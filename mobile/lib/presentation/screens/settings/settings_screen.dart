@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:finance_copilot/presentation/theme/app_theme.dart';
 import 'package:finance_copilot/application/providers/auth_provider.dart';
+import 'package:finance_copilot/application/providers/currency_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -83,12 +84,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               }
             },
           ),
-          _buildSettingTile(
-            icon: Icons.language,
-            title: 'Currency',
-            subtitle: 'USD',
-            onTap: () {
-              _showCurrencyDialog();
+          Consumer(
+            builder: (context, ref, child) {
+              final currencyState = ref.watch(currencyProvider);
+              return _buildSettingTile(
+                icon: Icons.language,
+                title: 'Currency',
+                subtitle: '${currencyState.currentCurrency.code} - ${currencyState.currentCurrency.name}',
+                onTap: () {
+                  _showCurrencyDialog();
+                },
+              );
             },
           ),
           _buildSettingTile(
@@ -171,28 +177,54 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _showCurrencyDialog() {
+    final currencyState = ref.read(currencyProvider);
+    final selectedCode = currencyState.selectedCurrency;
+    
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (BuildContext dialogContext) {
         return AlertDialog(
           backgroundColor: AppTheme.cardColor,
           title: const Text('Select Currency', style: TextStyle(color: AppTheme.textPrimary)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: const Text('USD - US Dollar'),
-                onTap: () => Navigator.pop(context),
-              ),
-              ListTile(
-                title: const Text('EUR - Euro'),
-                onTap: () => Navigator.pop(context),
-              ),
-              ListTile(
-                title: const Text('GBP - British Pound'),
-                onTap: () => Navigator.pop(context),
-              ),
-            ],
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: currencyState.currencies.entries.map((entry) {
+                final currency = entry.value;
+                final isSelected = currency.code == selectedCode;
+                
+                return ListTile(
+                  leading: Text(
+                    currency.symbol,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      color: AppTheme.accent,
+                    ),
+                  ),
+                  title: Text(
+                    '${currency.code} - ${currency.name}',
+                    style: TextStyle(
+                      color: AppTheme.textPrimary,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                  trailing: isSelected
+                      ? const Icon(Icons.check_circle, color: AppTheme.accent)
+                      : null,
+                  onTap: () {
+                    ref.read(currencyProvider.notifier).setCurrency(currency.code);
+                    Navigator.pop(dialogContext);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Currency changed to ${currency.name}'),
+                        backgroundColor: AppTheme.success,
+                      ),
+                    );
+                  },
+                );
+              }).toList(),
+            ),
           ),
         );
       },

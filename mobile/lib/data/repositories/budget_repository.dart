@@ -1,6 +1,5 @@
 import 'package:finance_copilot/domain/entities/budget.dart';
 import 'package:finance_copilot/data/remote/api_client.dart';
-import 'package:finance_copilot/data/models/budget_model.dart';
 
 abstract class BudgetRepository {
   Future<List<Budget>> getBudgets({String? month});
@@ -21,7 +20,7 @@ class BudgetRepositoryImpl implements BudgetRepository {
 
   @override
   Future<List<Budget>> getBudgets({String? month}) async {
-    final models = await _apiClient.getBudgets(month: month);
+    final models = await _apiClient.getBudgets(month);
     return models;
   }
 
@@ -41,7 +40,7 @@ class BudgetRepositoryImpl implements BudgetRepository {
 
   @override
   Future<Map<String, dynamic>> getBudgetProgress(String month) async {
-    return await _apiClient.getBudgetProgress(month: month);
+    return await _apiClient.getBudgetProgress(month);
   }
 }
 

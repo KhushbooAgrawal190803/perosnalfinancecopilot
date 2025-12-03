@@ -5,10 +5,12 @@ import 'package:finance_copilot/presentation/theme/app_theme.dart';
 
 class LineChartWidget extends StatelessWidget {
   final List<Map<String, dynamic>> data;
+  final String? currencySymbol;
 
   const LineChartWidget({
     super.key,
     required this.data,
+    this.currencySymbol,
   });
 
   @override
@@ -20,9 +22,23 @@ class LineChartWidget extends StatelessWidget {
       );
     }).toList();
 
+    // Show empty state if no data
+    if (chartData.isEmpty || chartData.every((d) => d.y == 0)) {
+      return Card(
+        child: Container(
+          height: 180,
+          alignment: Alignment.center,
+          child: const Text(
+            'No spending data for this month',
+            style: TextStyle(color: AppTheme.textSecondary),
+          ),
+        ),
+      );
+    }
+
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(12.0),
         child: SfCartesianChart(
           primaryXAxis: DateTimeAxis(
             dateFormat: DateFormat('MMM dd'),
@@ -30,23 +46,23 @@ class LineChartWidget extends StatelessWidget {
             interval: 5,
             labelStyle: const TextStyle(
               color: AppTheme.textSecondary,
-              fontSize: 10,
+              fontSize: 9,
             ),
             majorGridLines: const MajorGridLines(
               color: AppTheme.divider,
             ),
           ),
           primaryYAxis: NumericAxis(
-            labelFormat: '\${value}',
+            labelFormat: '${currencySymbol ?? '\$'}{value}',
             labelStyle: const TextStyle(
               color: AppTheme.textSecondary,
-              fontSize: 10,
+              fontSize: 9,
             ),
             majorGridLines: const MajorGridLines(
               color: AppTheme.divider,
             ),
           ),
-          series: <ChartSeries<ChartDataPoint, DateTime>>[
+          series: <CartesianSeries<ChartDataPoint, DateTime>>[
             LineSeries<ChartDataPoint, DateTime>(
               dataSource: chartData,
               xValueMapper: (ChartDataPoint data, _) => data.x,

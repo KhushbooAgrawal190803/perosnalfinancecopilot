@@ -116,8 +116,8 @@ class TransactionService:
     @staticmethod
     def update_transaction_category(
         db: Session,
-        transaction_id: UUID,
-        user_id: UUID,
+        transaction_id: str,
+        user_id: str,
         category: str
     ) -> Transaction:
         """Update transaction category"""
@@ -135,4 +135,56 @@ class TransactionService:
         db.commit()
         db.refresh(transaction)
         return transaction
+    
+    @staticmethod
+    def update_transaction(
+        db: Session,
+        transaction_id: str,
+        user_id: str,
+        transaction_data: TransactionCreate
+    ) -> Transaction:
+        """Update a transaction"""
+        transaction = db.query(Transaction).filter(
+            and_(
+                Transaction.id == transaction_id,
+                Transaction.user_id == user_id
+            )
+        ).first()
+        
+        if not transaction:
+            raise Exception("Transaction not found")
+        
+        # Update fields
+        transaction.merchant = transaction_data.merchant
+        transaction.amount = transaction_data.amount
+        transaction.category = transaction_data.category
+        transaction.date = transaction_data.date
+        transaction.is_income = transaction_data.is_income
+        transaction.is_recurring = transaction_data.is_recurring
+        transaction.description = transaction_data.description
+        transaction.extra_metadata = transaction_data.extra_metadata
+        
+        db.commit()
+        db.refresh(transaction)
+        return transaction
+    
+    @staticmethod
+    def delete_transaction(
+        db: Session,
+        transaction_id: str,
+        user_id: str
+    ) -> None:
+        """Delete a transaction"""
+        transaction = db.query(Transaction).filter(
+            and_(
+                Transaction.id == transaction_id,
+                Transaction.user_id == user_id
+            )
+        ).first()
+        
+        if not transaction:
+            raise Exception("Transaction not found")
+        
+        db.delete(transaction)
+        db.commit()
 

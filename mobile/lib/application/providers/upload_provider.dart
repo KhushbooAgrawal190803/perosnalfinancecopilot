@@ -1,6 +1,7 @@
+import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dio/dio.dart';
 import 'package:finance_copilot/data/remote/api_client.dart';
+import 'package:finance_copilot/application/providers/auth_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -59,10 +60,7 @@ class UploadNotifier extends StateNotifier<UploadState> {
 
       state = state.copyWith(isUploading: true, progress: 0.0, error: null);
 
-      final file = await MultipartFile.fromFile(
-        result.files.single.path!,
-        filename: result.files.single.name,
-      );
+      final file = File(result.files.single.path!);
 
       final response = await _apiClient.uploadPdf(file);
 
@@ -96,10 +94,7 @@ class UploadNotifier extends StateNotifier<UploadState> {
 
       state = state.copyWith(isUploading: true, progress: 0.0, error: null);
 
-      final file = await MultipartFile.fromFile(
-        image.path,
-        filename: image.name,
-      );
+      final file = File(image.path);
 
       final response = await _apiClient.uploadImage(file);
 

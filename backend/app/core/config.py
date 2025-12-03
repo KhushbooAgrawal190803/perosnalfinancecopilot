@@ -13,7 +13,9 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     
     # Database
-    DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/finance_copilot"
+    # PostgreSQL: "postgresql://postgres:postgres@localhost:5432/finance_copilot"
+    # SQLite (for local development without Docker):
+    DATABASE_URL: str = "sqlite:///./finance_copilot.db"
     
     # Redis
     REDIS_URL: str = "redis://localhost:6379/0"

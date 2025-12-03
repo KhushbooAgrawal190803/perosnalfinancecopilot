@@ -4,7 +4,7 @@ import 'package:finance_copilot/presentation/theme/app_theme.dart';
 import 'package:finance_copilot/presentation/widgets/charts/donut_chart.dart';
 import 'package:finance_copilot/presentation/widgets/charts/line_chart.dart';
 import 'package:finance_copilot/application/providers/transaction_provider.dart';
-import 'package:intl/intl.dart';
+import 'package:finance_copilot/application/providers/currency_provider.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -16,8 +16,6 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
-    final currentMonth = DateFormat('MMMM yyyy').format(DateTime.now());
-
     return Scaffold(
       backgroundColor: AppTheme.backgroundDark,
       appBar: AppBar(
@@ -58,8 +56,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               const SizedBox(height: 16),
               SizedBox(
                 height: 200,
-                child: LineChartWidget(
-                  data: _getSampleLineData(),
+                child: Consumer(
+                  builder: (context, ref, child) {
+                    final currency = ref.watch(currencyProvider).currentCurrency;
+                    return LineChartWidget(
+                      data: _getMonthlySpendingData(),
+                      currencySymbol: currency.symbol,
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 24),
@@ -73,11 +77,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ),
               ),
               const SizedBox(height: 16),
-              SizedBox(
-                height: 250,
-                child: DonutChartWidget(
-                  data: _getSampleDonutData(),
-                ),
+              DonutChartWidget(
+                data: _getCategoryBreakdownData(),
               ),
               const SizedBox(height: 24),
               
@@ -111,12 +112,32 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Widget _buildQuickStats() {
+    final transactionState = ref.watch(transactionProvider);
+    final transactions = transactionState.transactions;
+    final currencyNotifier = ref.watch(currencyProvider.notifier);
+    
+    // Calculate current month's income and expenses
+    final now = DateTime.now();
+    
+    double totalIncome = 0;
+    double totalSpend = 0;
+    
+    for (var tx in transactions) {
+      if (tx.date.year == now.year && tx.date.month == now.month) {
+        if (tx.isIncome) {
+          totalIncome += tx.amount;
+        } else {
+          totalSpend += tx.amount;
+        }
+      }
+    }
+    
     return Row(
       children: [
         Expanded(
           child: _buildStatCard(
             'Total Income',
-            '\$5,240',
+            currencyNotifier.formatAmount(totalIncome),
             Icons.trending_up,
             AppTheme.success,
           ),
@@ -125,7 +146,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         Expanded(
           child: _buildStatCard(
             'Total Spend',
-            '\$3,890',
+            currencyNotifier.formatAmount(totalSpend),
             Icons.trending_down,
             AppTheme.error,
           ),
@@ -224,13 +245,37 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              Text(
-                'Your spending on food increased by 15% this month. Consider reviewing your dining out expenses.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppTheme.textSecondary,
-                      height: 1.5,
-                      fontSize: 14,
-                    ),
+              Consumer(
+                builder: (context, ref, child) {
+                  final transactionState = ref.watch(transactionProvider);
+                  final transactions = transactionState.transactions;
+                  
+                  // Generate simple insight based on actual data
+                  String insightText;
+                  if (transactions.isEmpty) {
+                    insightText = 'Add transactions to see AI-powered insights about your spending patterns.';
+                  } else {
+                    final now = DateTime.now();
+                    final thisMonthSpending = transactions
+                        .where((tx) => !tx.isIncome && tx.date.year == now.year && tx.date.month == now.month)
+                        .fold(0.0, (sum, tx) => sum + tx.amount);
+                    
+                    if (thisMonthSpending > 0) {
+                      insightText = 'You\'ve spent ${ref.watch(currencyProvider.notifier).formatAmount(thisMonthSpending)} this month. Track your progress in the Insights tab.';
+                    } else {
+                      insightText = 'Start tracking your expenses to get personalized insights.';
+                    }
+                  }
+                  
+                  return Text(
+                    insightText,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppTheme.textSecondary,
+                          height: 1.5,
+                          fontSize: 14,
+                        ),
+                  );
+                },
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -259,14 +304,64 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Widget _buildRecentTransactions() {
-    final transactions = [
-      {'merchant': 'Starbucks', 'amount': -12.50, 'category': 'food', 'date': 'Today'},
-      {'merchant': 'Amazon', 'amount': -89.99, 'category': 'shopping', 'date': 'Yesterday'},
-      {'merchant': 'Uber', 'amount': -25.00, 'category': 'transport', 'date': '2 days ago'},
-    ];
+    final transactionState = ref.watch(transactionProvider);
+    final currencyNotifier = ref.watch(currencyProvider.notifier);
+    final recentTransactions = transactionState.transactions.take(5).toList();
+
+    if (recentTransactions.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            children: [
+              Icon(
+                Icons.receipt_long_outlined,
+                size: 48,
+                color: AppTheme.textSecondary.withOpacity(0.5),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'No transactions yet',
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Add your first transaction to get started',
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Column(
-      children: transactions.map((tx) {
+      children: recentTransactions.map((tx) {
+        final isIncome = tx.isIncome;
+        final amountColor = isIncome ? AppTheme.success : AppTheme.error;
+        final displayAmount = currencyNotifier.formatAmount(tx.amount);
+        
+        // Calculate relative date
+        final now = DateTime.now();
+        final difference = now.difference(tx.date).inDays;
+        String dateText;
+        if (difference == 0) {
+          dateText = 'Today';
+        } else if (difference == 1) {
+          dateText = 'Yesterday';
+        } else if (difference < 7) {
+          dateText = '$difference days ago';
+        } else {
+          dateText = '${tx.date.day}/${tx.date.month}/${tx.date.year}';
+        }
+
         return Card(
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
@@ -278,26 +373,29 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
-                _getCategoryIcon(tx['category'] as String),
+                _getCategoryIcon(tx.category),
                 color: AppTheme.accent,
                 size: 22,
               ),
             ),
             title: Text(
-              tx['merchant'] as String,
+              tx.merchant,
               style: const TextStyle(color: AppTheme.textPrimary),
             ),
             subtitle: Text(
-              tx['date'] as String,
+              dateText,
               style: const TextStyle(color: AppTheme.textSecondary),
             ),
             trailing: Text(
-              '\$${tx['amount'].toString().replaceAll('-', '')}',
+              displayAmount,
               style: TextStyle(
-                color: AppTheme.error,
+                color: amountColor,
                 fontWeight: FontWeight.bold,
               ),
             ),
+            onTap: () {
+              Navigator.of(context).pushNamed('/transactions');
+            },
           ),
         );
       }).toList(),
@@ -305,13 +403,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   IconData _getCategoryIcon(String category) {
-    switch (category) {
+    switch (category.toLowerCase()) {
       case 'food':
         return Icons.restaurant;
+      case 'groceries':
+        return Icons.shopping_cart;
       case 'shopping':
         return Icons.shopping_bag;
       case 'transport':
         return Icons.directions_car;
+      case 'subscriptions':
+        return Icons.subscriptions;
+      case 'entertainment':
+        return Icons.movie;
+      case 'utilities':
+        return Icons.lightbulb_outline;
+      case 'rent':
+        return Icons.home;
+      case 'healthcare':
+        return Icons.local_hospital;
       default:
         return Icons.category;
     }
@@ -377,26 +487,75 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           label: 'Settings',
         ),
       ],
+      ),
     );
   }
 
-  List<Map<String, dynamic>> _getSampleLineData() {
-    return List.generate(30, (index) {
+  List<Map<String, dynamic>> _getMonthlySpendingData() {
+    final transactionState = ref.watch(transactionProvider);
+    final transactions = transactionState.transactions;
+    
+    // Get last 30 days of spending
+    final now = DateTime.now();
+    final dailySpending = <DateTime, double>{};
+    
+    for (var i = 29; i >= 0; i--) {
+      final date = DateTime(now.year, now.month, now.day - i);
+      dailySpending[date] = 0.0;
+    }
+    
+    for (var tx in transactions) {
+      if (!tx.isIncome) {
+        final txDate = DateTime(tx.date.year, tx.date.month, tx.date.day);
+        if (dailySpending.containsKey(txDate)) {
+          dailySpending[txDate] = dailySpending[txDate]! + tx.amount;
+        }
+      }
+    }
+    
+    return dailySpending.entries.map((e) {
       return {
-        'date': DateTime.now().subtract(Duration(days: 29 - index)),
-        'amount': 100.0 + (index * 10.0) + (index % 3) * 20.0,
+        'date': e.key,
+        'amount': e.value,
       };
-    });
+    }).toList();
   }
 
-  List<Map<String, dynamic>> _getSampleDonutData() {
-    return [
-      {'category': 'Food', 'amount': 1200.0, 'color': AppTheme.error},
-      {'category': 'Transport', 'amount': 800.0, 'color': AppTheme.accent},
-      {'category': 'Shopping', 'amount': 600.0, 'color': AppTheme.accentSecondary},
-      {'category': 'Subscriptions', 'amount': 400.0, 'color': AppTheme.success},
-      {'category': 'Misc', 'amount': 300.0, 'color': AppTheme.textSecondary},
-    ];
+  List<Map<String, dynamic>> _getCategoryBreakdownData() {
+    final transactionState = ref.watch(transactionProvider);
+    final transactions = transactionState.transactions;
+    
+    // Calculate category totals for current month
+    final now = DateTime.now();
+    final categoryTotals = <String, double>{};
+    
+    for (var tx in transactions) {
+      if (!tx.isIncome && tx.date.year == now.year && tx.date.month == now.month) {
+        categoryTotals[tx.category] = (categoryTotals[tx.category] ?? 0) + tx.amount;
+      }
+    }
+    
+    // Define colors for categories
+    final categoryColors = {
+      'food': AppTheme.error,
+      'transport': AppTheme.accent,
+      'shopping': AppTheme.accentSecondary,
+      'subscriptions': AppTheme.success,
+      'groceries': const Color(0xFF9C27B0),
+      'entertainment': const Color(0xFF2196F3),
+      'utilities': const Color(0xFF009688),
+      'rent': const Color(0xFFFF5722),
+      'healthcare': const Color(0xFF4CAF50),
+      'misc': AppTheme.textSecondary,
+    };
+    
+    return categoryTotals.entries.map((e) {
+      return {
+        'category': e.key.toUpperCase(),
+        'amount': e.value,
+        'color': categoryColors[e.key.toLowerCase()] ?? AppTheme.textSecondary,
+      };
+    }).toList();
   }
 }
 

@@ -8,7 +8,7 @@ class DioClient {
         // For Android emulator: use 'http://10.0.2.2:8000'
         // For iOS simulator: use 'http://localhost:8000'
         // For physical device: use 'http://YOUR_COMPUTER_IP:8000'
-        baseUrl: 'http://localhost:8000', // Change to your backend URL
+        baseUrl: 'http://192.168.1.28:8000', // Physical Device
         connectTimeout: const Duration(seconds: 30),
         receiveTimeout: const Duration(seconds: 30),
         headers: {
